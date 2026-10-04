@@ -119,6 +119,21 @@ export function textWidthEm(num) {
   return measureEm(num, primeTextProbe())
 }
 
+const widest = new Map()
+
+// The widest of the candidates and of everything this key has fitted before.
+// It only grows, so a reading that narrows leaves the page's type size alone.
+export function fitTemplate(key, candidates) {
+  let best = widest.get(key)
+  let bestEm = best === undefined ? -1 : textWidthEm(best)
+  for (const c of candidates) {
+    const em = textWidthEm(c)
+    if (em > bestEm) { best = c; bestEm = em }
+  }
+  widest.set(key, best)
+  return best
+}
+
 // num, not a precomputed em: textWidthEm() runs fresh in fitValues(), so a
 // CSS-only change (letter-spacing, font-feature-settings) needs no re-render.
 export function trackFit(node, num) {

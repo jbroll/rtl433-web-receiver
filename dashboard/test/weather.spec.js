@@ -80,7 +80,7 @@ test("observations arrive as readings the unit setting converts", async ({ page 
   await expect(page.locator(CARD)).toBeVisible();
 
   const c = page.locator(`${CARD} .val[data-f="temperature_C"]`);
-  await expect(c.locator(".fv")).toHaveText("20");
+  await expect(c.locator(".fv")).toHaveText("20.0");
   await expect(c.locator(".fn .u")).toHaveText("°C");
 
   await openSettings(page);
@@ -88,7 +88,7 @@ test("observations arrive as readings the unit setting converts", async ({ page 
   await page.locator("#settings-units").selectOption("imperial");
   await closeSettings(page);
 
-  await expect(c.locator(".fv")).toHaveText("68");
+  await expect(c.locator(".fv")).toHaveText("68.0");
   await expect(c.locator(".fn .u")).toHaveText("°F");
 });
 

@@ -146,6 +146,10 @@ test("one narrow box floors at 0.6 of the median fit, not the global minimum", a
 
 test("letter-spacing on .fv does not overflow the value box", async ({ page }) => {
   await open(page);
+  // Boxes are sized for each unit's widest reading, so only a reading at that
+  // width can show the box filled.
+  await server.emit({ ...ACURITE, temperature_F: -40, wind_avg_mi_h: 100, humidity: 100 });
+  await expect(page.locator(`${CARD} .val[data-f="humidity"] .fv`)).toHaveText("100.0");
   await page.addStyleTag({ content: ".fv { letter-spacing: .2em; }" });
   await page.evaluate(() => fitValues());
 
@@ -221,6 +225,21 @@ test("a live reading that grows wider gets refit", async ({ page }) => {
   // Stale would show up as autoRatio still reflecting the old, narrower fit --
   // a mismatch against what a fresh manual pass computes for the same content.
   expect(autoRatio).toBeCloseTo(manualRatio, 5);
+});
+
+test("a reading that changes length within its unit's range leaves the type size alone", async ({ page }) => {
+  await open(page);
+  const fv = page.locator(`${CARD} .val[data-f="temperature_F"] .fv`);
+  const sizes = () => page.locator("#cards .fv").evaluateAll(els => els.map(e => e.style.fontSize));
+  await page.evaluate(() => fitValues());
+  const before = await sizes();
+
+  for (const t of [9, 104.6, -5.5, 71.2]) {
+    const prev = await fv.textContent();
+    await server.emit({ ...ACURITE, temperature_F: t });
+    await expect.poll(() => fv.textContent()).not.toBe(prev);
+    expect(await sizes()).toEqual(before);
+  }
 });
 
 // The Acurite 5n1 splits its readings across alternating message types, so the

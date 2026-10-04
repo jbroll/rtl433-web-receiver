@@ -63,7 +63,7 @@ test("the devices table shows readings converted and formatted", async ({ page }
   const reading = page.locator(`#devices tr:not(.vrow)[data-key$="${ACURITE_KEY}"] td`).nth(2);
   await expect(reading).toContainText("temperature: 21.8°C");
   await expect(reading).toContainText("wind avg: 7.4km/h");
-  await expect(reading).toContainText("humidity: 38%");
+  await expect(reading).toContainText("humidity: 38.0%");
 });
 
 test("a message with no time still renders, ages from arrival, and reaches the log", async ({ page }) => {
@@ -562,7 +562,7 @@ test("a card wider than its shown values sizes columns to what's visible", async
   expect(valBox.width).toBeGreaterThan(bodyBox.width * 0.9);
 });
 
-test("the page's tightest reading fills its box, except one outlier that floors and ellipsizes", async ({ page }) => {
+test("the page's tightest reading fills its box without overflowing it", async ({ page }) => {
   await open(page, [ACURITE, LONGNAME]);
   await closeSettings(page);
   const fills = await page.evaluate(() =>
@@ -573,12 +573,11 @@ test("the page's tightest reading fills its box, except one outlier that floors 
                       fv.getBoundingClientRect().height / (val.clientHeight - fn.offsetHeight));
     }));
   expect(fills.length).toBeGreaterThan(1);
-  const sorted = [...fills].sort((a, b) => b - a);
-  // LONGNAME's pressure_hPa is far tighter than the page's other boxes; the
-  // 0.6-of-median floor (architecture.md, "Value fit") lets it overflow alone.
-  expect(sorted[0]).toBeGreaterThan(1);
-  expect(sorted[1]).toBeGreaterThan(0.9);
-  expect(sorted[1]).toBeLessThanOrEqual(1);
+  // LONGNAME's pressure_hPa reads 1013.3, as wide as its unit's template, so
+  // it is the box that sets the page's size.
+  const tightest = Math.max(...fills);
+  expect(tightest).toBeGreaterThan(0.9);
+  expect(tightest).toBeLessThanOrEqual(1.02);
 });
 
 test("resizing while scrolled fits to the same font as a fresh load", async ({ page }) => {
@@ -1304,33 +1303,33 @@ test("no card's content extends past its right or bottom edge", async ({ page })
   }
 });
 
-test("displayed values are rounded and trimmed, without touching stored data", async ({ page }) => {
+test("displayed values are rounded to the set decimals, without touching stored data", async ({ page }) => {
   await open(page, [LONGNAME]);
 
   const card = page.locator(LONG_CARD);
   await expect(card.locator('.val[data-f="temperature_F"] .fv')).toHaveText("21.8");
   await expect(card.locator('.val[data-f="wind_avg_mi_h"] .fv')).toHaveText("7.4");
   await expect(card.locator('.val[data-f="wind_avg_mi_h"] .u')).toHaveText("km/h");
-  await expect(card.locator('.val[data-f="rain_mm"] .fv')).toHaveText("0");
+  await expect(card.locator('.val[data-f="rain_mm"] .fv')).toHaveText("0.0");
   await expect(card.locator('.val[data-f="rain_mm"] .u')).toHaveText("mm");
   await expect(card.locator('.val[data-f="pressure_hPa"] .fv')).toHaveText("1013.3");
   await expect(card.locator('.val[data-f="pressure_hPa"] .u')).toHaveText("hPa");
-  await expect(card.locator('.val[data-f="humidity"] .fv')).toHaveText("38");
+  await expect(card.locator('.val[data-f="humidity"] .fv')).toHaveText("38.0");
 
   const stored = await page.evaluate(
     k => devices.get(k).merged.temperature_F, storeKey(server, LONG_KEY));
   expect(stored).toBeCloseTo(71.23456789, 6);
 });
 
-test("fmtValue rounds to fixed decimals and trims trailing zeros", async ({ page }) => {
+test("fmtValue rounds to fixed decimals and keeps trailing zeros", async ({ page }) => {
   await open(page, [ACURITE]);
   const out = await page.evaluate(() => [
     fmtValue(71.234, 1), fmtValue(4.6, 2), fmtValue(0.0300, 3), fmtValue(1013.25, 1),
     fmtValue(38, 0), fmtValue("CHECKSUM", 2), fmtValue(true, 2),
     fmtValue(-12.345, 1), fmtValue(-4.5678, 2), fmtValue(-0.004, 1), fmtValue(-1013.25, 1),
   ]);
-  expect(out).toEqual(["71.2", "4.6", "0.03", "1013.3", "38", "CHECKSUM", "true",
-                      "-12.3", "-4.57", "0", "-1013.3"]);
+  expect(out).toEqual(["71.2", "4.60", "0.030", "1013.3", "38", "CHECKSUM", "true",
+                      "-12.3", "-4.57", "0.0", "-1013.3"]);
 });
 
 test("a below-zero reading renders with its sign and unit", async ({ page }) => {

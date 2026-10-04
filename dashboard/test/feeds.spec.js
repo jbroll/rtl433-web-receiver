@@ -321,7 +321,7 @@ test("a cache entry written before a field existed still paints", async ({ page 
 
   await expect(page.locator(WEATHER)).toBeVisible();
   await expect(page.locator(`${WEATHER} .val[data-f="now"]`)).not.toContainText("undefined");
-  await expect(page.locator(`${WEATHER} .val[data-f="now"] .big`)).toHaveText("5°C");
+  await expect(page.locator(`${WEATHER} .val[data-f="now"] .big`)).toHaveText("5.0°C");
 });
 
 test("a computed feed is never cached, so it cannot paint a stale shape", async ({ page }) => {

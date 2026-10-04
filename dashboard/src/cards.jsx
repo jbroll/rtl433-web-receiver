@@ -3,11 +3,11 @@ import { useLayoutEffect, useEffect, useRef } from 'preact/hooks'
 import { devices } from './devices.js'
 import { cardState, cardEntry, visibleValues, bottomFields, setCardHidden } from './store.js'
 import { aliasOf, displayName, postAlias } from './alias.js'
-import { ageText, displayValue, isBadReading } from './units.js'
+import { ageText, displayValue, isBadReading, rangeShapes, shapeOf } from './units.js'
 import { settings } from './settings.js'
 import { editing, renaming, dragging, resizing, gestureInFlight,
          measureGrid, fitValues, requestFit, cellSignal, viewCols, viewColsSignal,
-         trackFit, textWidthEm, beginDrag, beginResize, setRenaming, currentDrag, currentResize,
+         trackFit, fitTemplate, textWidthEm, beginDrag, beginResize, setRenaming, currentDrag, currentResize,
          dragOrResizeInFlight, observeCval } from './grid.js'
 import { tick } from './tick.js'
 import { isRich, rendererFor, briefOf, labelOf } from './render-values.js'
@@ -251,17 +251,19 @@ function Value({ raw, field }) {
   // No inline font size means no pass has ever sized this box. Otherwise .fv
   // is a shrink-to-fit flex item (its own scrollWidth/clientWidth is always
   // 1), so overflow is checked against the .val parent fitValues() sized: the
-  // current font size times this value's own em width. A fit only runs when
-  // one of those trips -- the common case costs one canvas.measureText() call
-  // and a clientWidth read, not a page-wide refit.
+  // current font size times the template's em width. A fit only runs when
+  // one of those trips, which a reading inside its unit's range never does.
   useLayoutEffect(() => {
     const node = valRef.current
     if (!node) return
-    trackFit(node, d.num)
+    const s = settings.value
+    const template = fitTemplate(`${field} ${d.unit} ${s && s.decimals}`,
+                                 [...rangeShapes(d.unit, s), shapeOf(d.num)])
+    trackFit(node, template)
     const parent = node.parentNode
     if (!parent) return
     const fontPx = parseFloat(node.style.fontSize)
-    if (!fontPx || textWidthEm(d.num) * fontPx > parent.clientWidth) requestFit()
+    if (!fontPx || textWidthEm(template) * fontPx > parent.clientWidth) requestFit()
   }, [d.num, d.unit])
 
   return (

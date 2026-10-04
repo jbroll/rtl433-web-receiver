@@ -246,8 +246,9 @@ the alias write) in the first place.
 `{ name, unit }`. The suffix comes from rtl_433's naming convention, so no table of
 sensor types is needed.
 
-`fmtValue(v, decimals)` rounds the number to the given precision and strips trailing
-zeros — `1.00` → `"1"`, `1.50` → `"1.5"`.
+`fmtValue(v, decimals)` rounds the number to the given precision and keeps trailing
+zeros, `1` → `"1.00"` at 2 places, so a reading holds its width as it changes. A
+value that rounds to zero loses its sign: `-0.004` → `"0.0"`.
 
 `displayValue(field, raw, settings)` calls `splitUnit`, then checks whether the field
 belongs to a converting group (temperature, rain, wind, pressure). If it does, it
@@ -309,9 +310,25 @@ card re-renders with the updated numbers and units.
 ## Value fit
 
 `fitValues()` in `grid.js` sets the type size of every `.fv`. For each tracked
-node it measures the displayed number on a canvas, in `textWidthEm()`, and
-divides the box width by that to get the size the box allows. `trackFit()`
-stores the number, not a precomputed width, so the measurement is fresh on
+node it measures the node's template on a canvas, in `textWidthEm()`, and
+divides the box width by that to get the size the box allows.
+
+The template is the widest string the field is expected to show, with every
+digit written as `0`; `.fv` uses tabular digits, so any digit measures the
+same. Fitting the reading itself let the whole page resize whenever the
+tightest box's reading gained or lost a character, `9.0` to `10.2` or a sign
+appearing. `Value` builds the template with `fitTemplate()` from two sources:
+`rangeShapes()` in `units.js`, which formats the two ends of a per-unit range
+table (`RANGES`, e.g. °F −40..140) at the current decimals, and the shape of
+the current reading. `fitTemplate()` keeps the widest of those and of every
+template the same field, unit and decimals produced before, so a template only
+grows. A reading inside its range never changes the page's size; one outside
+it, or a field with no unit in the table, shrinks the page the first time it
+appears and holds it there until reload. Type is sized for the worst case,
+which reads smaller than fitting the current readings would. That is the
+trade: the size holds still.
+
+`trackFit()` stores the template, not a precomputed width, so the measurement is fresh on
 every `fitValues()` run rather than fixed at mount — a CSS-only change to
 `.fv` (letter-spacing, font-feature-settings) is picked up without a
 re-render. The probe font comes off a tracked `.fv` node's own computed style,
@@ -354,14 +371,15 @@ made a card snap to small type after a grid resize.
 not a device's own readings: `upsert()` writes an existing record's signals in
 place, so `devices.value` keeps its identity, and `ensureCard()` only bumps
 `cardState` when a field is new to the card's `valueOrder`. A value that grows
-wider, and a field a device reports for the first time under a layout that
-already lists it, both re-render the card without either dependency changing.
-Each `.fv` therefore asks for its own fit from `Value`'s layout effect: a box
-with no inline size has never been fitted, and one whose number now measures
-wider than the box `fitValues()` sized it for has outgrown its fit. `.fv` is a
-shrink-to-fit flex item, so its own `scrollWidth`/`clientWidth` is always 1 and
-the width check has to be against the `.val` parent. The common case costs one
-`canvas.measureText()` call and a `clientWidth` read.
+past its template, and a field a device reports for the first time under a
+layout that already lists it, both re-render the card without either
+dependency changing. Each `.fv` therefore asks for its own fit from `Value`'s
+layout effect: a box with no inline size has never been fitted, and one whose
+template now measures wider than the box `fitValues()` sized it for has
+outgrown its fit. `.fv` is a shrink-to-fit flex item, so its own
+`scrollWidth`/`clientWidth` is always 1 and the width check has to be against
+the `.val` parent. The common case costs a few `canvas.measureText()` calls and
+a `clientWidth` read.
 
 Those requests go through `requestFit()`, which coalesces to one pass per
 microtask. Every box of a fresh card mounts unfitted, and a pass reads

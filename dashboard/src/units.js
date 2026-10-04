@@ -51,9 +51,35 @@ export function splitUnit(field) {
 }
 
 // rtl_433 sends full float precision; the card only needs enough to read at a glance.
+// Trailing zeros stay so a reading keeps the same width as it ticks.
 export function fmtValue(v, decimals = 1) {
   if (typeof v !== "number") return String(v);
-  return String(parseFloat(v.toFixed(decimals)));
+  const s = v.toFixed(decimals);
+  return /^-0(\.0*)?$/.test(s) ? s.slice(1) : s;
+}
+
+export function shapeOf(num) {
+  return num.replace(/[0-9]/g, "0");
+}
+
+// The widest reading each display unit is expected to show. The page's type
+// size is fitted to these, not to the current reading, so it holds still as
+// readings change length.
+const RANGES = {
+  "°F": [-40, 140], "°C": [-40, 60], "%": [0, 100],
+  "hPa": [800, 1100], "kPa": [80, 110],
+  "mi/h": [0, 150], "km/h": [0, 240], "m/s": [0, 70],
+  "mm": [0, 9999], "in": [0, 400], "°": [0, 360],
+  "V": [0, 15], "ppm": [0, 9999], "dBm": [-130, 0], "kB": [0, 999],
+};
+
+function decimalsOf(settings) {
+  return settings && Number.isInteger(settings.decimals) ? settings.decimals : 1;
+}
+
+export function rangeShapes(unit, settings) {
+  const r = RANGES[unit];
+  return r ? r.map(v => shapeOf(fmtValue(v, decimalsOf(settings)))) : [];
 }
 
 // A radio stuck refusing OP_MODE writes reads at or below the SX1231's own
@@ -113,7 +139,7 @@ function fromCanonical(group, v, label) {
 
 export function displayValue(field, raw, settings) {
   const parts = splitUnit(field);
-  const decimals = settings && Number.isInteger(settings.decimals) ? settings.decimals : 1;
+  const decimals = decimalsOf(settings);
   const group = typeof raw === "number" ? GROUP_OF_UNIT[parts.unit] : undefined;
   const settingKey = group ? GROUP_SETTING_KEY[group] : undefined;
   if (!group || !settings || !settings.custom || !settings.custom[settingKey]) {

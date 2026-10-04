@@ -170,8 +170,14 @@ The Devices section opens with the Settings section collapsed. A collapsed Setti
 shows only its summary line; expanding it reveals the controls.
 
 **Decimals** selects how many decimal places a card displays, from 0 to 5.
-`fmtValue` rounds to that precision and strips trailing zeros, so `1.00`
-becomes `1` and `1.50` becomes `1.5`.
+Every reading shows exactly that many places, so at 1 decimal `72` reads
+`72.0`.
+
+Reading text on every card shares one size, set so each value's widest
+expected reading fits its box. A reading changing length, from `9.0` to
+`104.6`, does not resize the page. A reading wider than its unit's expected
+range shrinks the page once, and the page stays sized for that reading until
+it reloads.
 
 **Units** chooses between Metric, Imperial, and Custom. Metric is the default.
 Imperial converts temperature to °F, rain to inches, and wind speed to mi/h;
