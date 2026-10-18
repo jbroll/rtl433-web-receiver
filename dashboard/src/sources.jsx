@@ -34,7 +34,10 @@ function ScanButton() {
   async function scan() {
     setState({ status: 'scanning', found: [] })
     try {
-      const result = await mDNS.discover({ type: '_http._tcp.', timeout: 4000 })
+      // Filter natively so only rtl433-* candidates are resolved: the
+      // plugin drops services still resolving when the timer fires, and
+      // resolving every _http service on the LAN routinely outlasts it.
+      const result = await mDNS.discover({ type: '_http._tcp.', name: MDNS_NAME_PREFIX, timeout: 8000 })
       if (result.error) {
         setState({ status: 'error', found: [], message: result.errorMessage || 'Scan failed.' })
         return

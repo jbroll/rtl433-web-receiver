@@ -178,8 +178,11 @@ node dashboard/test/android-smoke.js
 ## mDNS Scan
 
 The Sources tab's "Scan for receivers" button (visible only inside the
-native shell) calls `@devioarts/capacitor-mdns`'s `discover()` and lists
-services whose name starts with `rtl433-`. There is no automated on-device
+native shell) calls `@devioarts/capacitor-mdns`'s `discover()` with a native
+`rtl433-` name filter and an 8 s timeout, then lists the matches. The native
+filter matters: the plugin drops services still resolving when the timer
+fires, and resolving every `_http` service on the LAN routinely outlasts it.
+There is no automated on-device
 test for the scan/add flow — the plugin's `discover()` isn't reachable from
 Playwright against a plain browser page. Check it manually: with a receiver
 on the same LAN as the device, open the Sources tab, tap Scan, and confirm
