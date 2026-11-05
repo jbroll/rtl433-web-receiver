@@ -1,7 +1,7 @@
 import { test, mock, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { openSource } from '../src/stream.js'
+import { openSource, STALL_MS } from '../src/stream.js'
 
 class FakeEventSource {
   constructor(url) {
@@ -90,6 +90,52 @@ test('onopen resets the backoff to the initial delay', () => {
   assert.equal(FakeEventSource.instances.length, 3, 'backoff did not reset after onopen')
 
   source.close()
+})
+
+test('a stream silent past the watchdog is closed and reopened', () => {
+  const states = []
+  const source = openSource('http://a.b', handlers(states))
+  const es0 = FakeEventSource.instances[0]
+  es0.readyState = FakeEventSource.OPEN
+  es0.onopen()
+
+  mock.timers.tick(STALL_MS - 1)
+  assert.equal(FakeEventSource.instances.length, 1, 'reopened before the watchdog elapsed')
+  mock.timers.tick(1)
+  assert.equal(es0.readyState, FakeEventSource.CLOSED, 'the silent socket was left open')
+  assert.equal(states.at(-1), 'reconnecting')
+  mock.timers.tick(1000)
+  assert.equal(FakeEventSource.instances.length, 2, 'no new socket after the watchdog fired')
+
+  source.close()
+})
+
+test('each message pushes the watchdog back', () => {
+  const source = openSource('http://a.b', handlers([]))
+  const es0 = FakeEventSource.instances[0]
+  es0.onopen()
+  for (let i = 0; i < 5; i++) {
+    mock.timers.tick(STALL_MS - 1)
+    es0.onmessage({ data: '{"topic":"t/Receiver/0","payload":{}}' })
+  }
+  assert.equal(FakeEventSource.instances.length, 1, 'a live stream was reopened')
+  source.close()
+})
+
+test('a socket that never opens is reopened by the watchdog', () => {
+  const source = openSource('http://a.b', handlers([]))
+  mock.timers.tick(STALL_MS)
+  mock.timers.tick(1000)
+  assert.equal(FakeEventSource.instances.length, 2)
+  source.close()
+})
+
+test('close stops the watchdog', () => {
+  const source = openSource('http://a.b', handlers([]))
+  FakeEventSource.instances[0].onopen()
+  source.close()
+  mock.timers.tick(STALL_MS * 10)
+  assert.equal(FakeEventSource.instances.length, 1)
 })
 
 test('a superseded socket cannot reset the attempt count or schedule its own retry', () => {

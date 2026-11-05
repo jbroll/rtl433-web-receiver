@@ -651,6 +651,14 @@ and too fast against a source that is off for the afternoon. `onerror` retries o
 the socket it fired on is still the current one and has reached `CLOSED`, so a socket
 superseded by `close()` cannot overwrite the attempt count or leak a timer.
 
+A connection that dies without a FIN or RST, such as a receiver power-cycling or the
+tablet's Wi-Fi dropping, never raises `onerror`, and `EventSource` does not pass the
+receiver's 15 s `:keepalive` comments to page code. A watchdog closes any socket that
+has gone `STALL_MS` (3 min) without opening or receiving a message, and retries on the
+same ladder. The receiver's status message arrives every 60 s, so 3 min is three missed
+heartbeats. A bridge source that publishes less often than that will be reopened on
+every quiet stretch.
+
 `stream.js`'s `onmessage` never reads `msg.deleted` — it dispatches on the
 topic suffix alone, so a bridge's own reconnect `deleted` frame (see
 `bridge/docs/binding.md`'s Deletion section) reaches `onAlias`/`onLayout`
