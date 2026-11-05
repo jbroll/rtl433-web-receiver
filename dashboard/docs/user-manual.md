@@ -313,8 +313,10 @@ layout.
 
 A base URL is an origin with no trailing slash: `http://rtl433-a1b2c3.local` or
 `http://bridge.local:8080`. Each gets its own SSE stream and reconnects on its own, so
-one source being down does not affect another. A dot beside each URL shows that source's
-connection state.
+one source being down does not affect another. A stream that delivers nothing for 3
+minutes is treated as dead and reopened, which catches a receiver that lost power or a
+tablet whose Wi-Fi dropped without closing the connection. A dot beside each URL shows
+that source's connection state.
 
 Inside the native Android or iOS shell, a plain `http://` source must be on the local
 network: a private, link-local, or CGNAT address, `localhost`, a bare hostname, or one
