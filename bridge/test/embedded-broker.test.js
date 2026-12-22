@@ -309,6 +309,29 @@ test('TLS: renewing through a certbot-style live symlink reloads the secure cont
   }
 })
 
+test('a retained publish reaches a live subscriber when another publish follows in the same read', async () => {
+  const embedded = await startEmbeddedBroker({ mqttPort: 0 })
+  const subscriber = await mqtt.connectAsync(embedded.url)
+  const publisher = await mqtt.connectAsync(embedded.url)
+  try {
+    const seen = []
+    subscriber.on('message', (topic) => seen.push(topic))
+    await subscriber.subscribeAsync('#')
+
+    publisher.stream.cork()
+    publisher.publish('retained', '1', { qos: 0, retain: true })
+    publisher.publish('plain', '2', { qos: 0, retain: false })
+    publisher.stream.uncork()
+
+    await waitFor(() => seen.includes('plain'))
+    assert.deepEqual(seen, ['retained', 'plain'])
+  } finally {
+    await subscriber.endAsync()
+    await publisher.endAsync()
+    await embedded.close()
+  }
+})
+
 function selfSignedCertFiles({ dir, subject = '/CN=test-only' } = {}) {
   dir = dir ?? mkdtempSync(path.join(tmpdir(), 'bridge-embedded-cert-'))
   const keyPath = path.join(dir, 'key.pem')

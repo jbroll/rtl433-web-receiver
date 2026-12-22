@@ -296,6 +296,13 @@ an optional `tls` option (`{ rejectUnauthorized: false }` in this one case)
 to skip hostname verification for that self-connection specifically. Every
 other caller leaves it unset and keeps today's behavior exactly.
 
+`createAedes` makes `aedes` store a retained message synchronously. `aedes`
+1.0 and later wait on a promise there, so a non-retained QoS 0 publish that
+arrives in the same read overtakes the retained one, and `aedes` then takes
+the retained one for a duplicate and never sends it to live subscribers. The
+in-memory store has already finished when it returns, so nothing is skipped.
+The test suite's broker comes from the same function.
+
 `tlsCert` and `tlsKey` are read once at startup, then watched: certbot
 renews every 60 days against a 90-day certificate lifetime, so a bridge
 left running has to pick up the renewed pair without a restart. On a

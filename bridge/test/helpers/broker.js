@@ -1,6 +1,6 @@
 import net from 'node:net'
 
-import Aedes from 'aedes'
+import { createAedes } from '../../src/embedded-broker.js'
 
 // Every broker is reached through a proxy so a test can give the connection
 // latency or make it swallow traffic without the client noticing. Setting
@@ -42,7 +42,7 @@ function countMqttPacketTypes(onType) {
 // for.
 export async function startBroker(listenPort = 0, { delayMs = 0, refuseSubscribe = false } = {}) {
   const delay = Math.max(delayMs, DEFAULT_DELAY_MS)
-  const aedes = new Aedes()
+  const aedes = await createAedes()
   if (refuseSubscribe) {
     aedes.authorizeSubscribe = (client, sub, done) => done(new Error('subscription refused'))
   }

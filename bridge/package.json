@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "description": "HTTP binding for an MQTT broker: GET a retained message, POST to publish, SSE to subscribe",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22.19" },
   "bin": { "mqtt-http-bridge": "bin/mqtt-http-bridge.js" },
   "files": ["bin", "src", "public", "README.md"],
   "scripts": {
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "aedes": "^0.51.3",
+    "aedes": "^2.0.0",
     "mqtt": "^5.10.1"
   },
   "license": "MIT"

@@ -3,10 +3,23 @@ import tls from 'node:tls'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import Aedes from 'aedes'
+import { Aedes } from 'aedes'
 
 import { digestMatches } from './auth.js'
 import { createTokenStore } from './token-store.js'
+
+// Storing a retained message must not yield, or aedes drops that message; see
+// docs/architecture.md, "The embedded broker".
+export async function createAedes() {
+  const aedes = await Aedes.createBroker()
+  const { persistence } = aedes
+  const storeRetained = persistence.storeRetained.bind(persistence)
+  persistence.storeRetained = (packet) => {
+    storeRetained(packet)
+    return { then: (stored) => stored() }
+  }
+  return aedes
+}
 
 // Only one of these ever runs: a public broker without an authenticate hook
 // is not a state this can start into silently, and a loopback debug port
@@ -21,7 +34,7 @@ export async function startEmbeddedBroker({ mqttPort = 1883, mqttsPort = 8883, t
     throw new Error('AUTH_TOKEN must be set when TLS is configured for the embedded broker')
   }
 
-  const aedes = new Aedes()
+  const aedes = await createAedes()
   if (tlsEnabled) {
     // CONNECT is the only gate: once authenticated, a client has full
     // read+write over '#', the same as the bridge's own internal

@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import Aedes from 'aedes'
+import { Aedes } from 'aedes'
 
 import { cacheMessage, connectBroker, redact } from '../src/broker.js'
 import { createCache } from '../src/cache.js'
@@ -64,7 +64,7 @@ test('a tls option is passed through to mqtt.connect, unused by default', async 
   // test is that supplying { rejectUnauthorized: false } is what lets the
   // connection succeed anyway, proving the option reaches mqtt.connect.
   const { key, cert, dir } = selfSignedCert()
-  const aedes = new Aedes()
+  const aedes = await Aedes.createBroker()
   const server = tls.createServer({ key, cert }, aedes.handle)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const port = server.address().port
